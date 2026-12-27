@@ -9,7 +9,7 @@ export function computePlan(p: Profile): Plan {
   const tdee = Math.round(bmr * ACTIVITY[p.activity] + p.tdeeAdjustment);
   const maintaining = p.weightKg <= p.goalKg;
   const wanted = maintaining ? tdee : Math.round(tdee - (p.rate * KCAL_PER_KG) / 7);
-  const limited = !maintaining && wanted < FLOOR[p.sex];
+  const limited = wanted < FLOOR[p.sex];
   const target = limited ? FLOOR[p.sex] : wanted;
   const effectiveRate = Math.round((Math.max(0, tdee - target) * 7 * 100) / KCAL_PER_KG) / 100;
   return { bmr: Math.round(bmr), tdee, target, effectiveRate, limited };
@@ -32,6 +32,18 @@ export function validateProfile(p: Profile): string[] {
 export function parseNumber(text: string): number | null {
   const s = text.trim().replace(',', '.');
   return /^\d+(\.\d+)?$/.test(s) ? Number(s) : null;
+}
+
+/** Kalori alanlarında "1.250" bin iki yüz elli demektir. */
+export function parseCalories(text: string): number | null {
+  const s = text.trim();
+  return parseNumber(/^\d{1,3}\.\d{3}$/.test(s) ? s.replace('.', '') : s);
+}
+
+/** Kayıtlardan gelen düzeltme, yalnız ölçüldüğü hesap temeli değişmediyse geçerlidir. */
+export function carryAdjustment(previous: Profile | null, next: Profile): number {
+  const same = previous && (['sex', 'age', 'heightCm', 'activity'] as const).every((k) => previous[k] === next[k]);
+  return same ? previous.tdeeAdjustment : 0;
 }
 
 export function scaleItem(item: FoodItem, grams: number): FoodItem {

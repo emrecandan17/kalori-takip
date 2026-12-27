@@ -78,3 +78,11 @@ test('yetersiz veri', () => {
   const sparse = history(28);
   expect(suggestAdjustment(sparse.today, profile, sparse.entries.slice(0, 10), sparse.weights)).toBeNull();
 });
+
+test('bitmemiş bugün haftalık açığa katılmaz', () => {
+  const eaten = [entry('2026-12-21', 2000), entry('2026-12-22', 300)];
+  const week = weekSummary('2026-12-22', eaten, targets, '2026-12-22');
+  expect(week.deficit).toBe(500);
+  expect(week.eaten).toBe(2300);
+  expect(weekSummary('2026-12-22', eaten, targets, '2026-12-23').deficit).toBe(2700);
+});

@@ -26,7 +26,7 @@ export function AddFood({ date, onDone, onSettings }: Props) {
   const [error, setError] = useState('');
   const [noKey, setNoKey] = useState(false);
 
-  useEffect(() => { void recentEntries(15).then(setRecent); }, []);
+  useEffect(() => { recentEntries(15).then(setRecent, () => setError('Kayıtlar okunamadı.')); }, []);
 
   const save = (items: FoodItem[], source: Entry['source']) =>
     saveEntry({ id: crypto.randomUUID(), date, createdAt: Date.now(), source, items }).then(onDone);
@@ -34,13 +34,13 @@ export function AddFood({ date, onDone, onSettings }: Props) {
   const analyze = useMemo(() => once(async (source: 'text' | 'photo', text: string, file: File | null) => {
     setError('');
     setNoKey(false);
-    const { apiKey, model } = await getLocal();
-    if (!apiKey) {
-      setNoKey(true);
-      return;
-    }
     setBusy(true);
     try {
+      const { apiKey, model } = await getLocal();
+      if (!apiKey) {
+        setNoKey(true);
+        return;
+      }
       const imageBase64 = source === 'photo' ? await prepareImage(file!) : undefined;
       setDraft({ items: await analyzeFood({ text, imageBase64 }, { apiKey, model }), source });
     } catch (e) {
@@ -50,7 +50,8 @@ export function AddFood({ date, onDone, onSettings }: Props) {
     }
   }), []);
 
-  const repeat = useMemo(() => once((entry: Entry) => save(entry.items, entry.source)), [date]);
+  const repeat = useMemo(() => once((entry: Entry) =>
+    save(entry.items, entry.source).catch(() => setError('Kaydedilemedi. Tekrar dene.'))), [date]);
 
   if (draft) {
     return (

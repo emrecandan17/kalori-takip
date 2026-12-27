@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { computePlan, parseNumber, validateProfile } from '../core/calc';
+import { carryAdjustment, computePlan, parseNumber, validateProfile } from '../core/calc';
 import { localDate } from '../core/dates';
 import type { Activity, Profile, Rate, Sex } from '../core/types';
 import { refreshTarget, saveProfile, saveWeight } from '../data/db';
@@ -16,6 +16,7 @@ export function ProfileForm({ initial, onSaved }: { initial: Profile | null; onS
   const [rate, setRate] = useState<Rate>(initial?.rate ?? 0.5);
   const [errors, setErrors] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
+  const [reset, setReset] = useState(false);
 
   const profile: Profile = {
     sex, activity, rate,
@@ -23,8 +24,10 @@ export function ProfileForm({ initial, onSaved }: { initial: Profile | null; onS
     heightCm: parseNumber(height) ?? NaN,
     weightKg: parseNumber(weight) ?? NaN,
     goalKg: parseNumber(goal) ?? NaN,
-    tdeeAdjustment: initial?.tdeeAdjustment ?? 0,
+    tdeeAdjustment: 0,
   };
+  const carried = carryAdjustment(initial, profile);
+  profile.tdeeAdjustment = reset ? 0 : carried;
   const plan = validateProfile(profile).length ? null : computePlan(profile);
 
   async function submit(event: Event) {
@@ -32,9 +35,14 @@ export function ProfileForm({ initial, onSaved }: { initial: Profile | null; onS
     const found = validateProfile(profile);
     setErrors(found);
     if (found.length) return;
-    await saveProfile(profile);
-    if (profile.weightKg !== initial?.weightKg) await saveWeight({ date: localDate(), kg: profile.weightKg });
-    await refreshTarget(profile);
+    try {
+      await saveProfile(profile);
+      if (profile.weightKg !== initial?.weightKg) await saveWeight({ date: localDate(), kg: profile.weightKg });
+      await refreshTarget(profile);
+    } catch {
+      setErrors(['Kaydedilemedi. Uygulamayı kapatıp yeniden aç.']);
+      return;
+    }
     setSaved(true);
     onSaved();
   }
@@ -79,9 +87,19 @@ export function ProfileForm({ initial, onSaved }: { initial: Profile | null; onS
       {plan && (
         <p class="note">
           Günlük harcaman yaklaşık {plan.tdee} kcal, hedefin <strong>{plan.target} kcal</strong>.
-          {plan.limited && ` Güvenlik sınırı nedeniyle hedefin ${plan.target} kcal; gerçekçi hız haftada ${text(plan.effectiveRate)} kg.`}
+          {plan.limited && ` Güvenlik sınırı nedeniyle hedefin ${plan.target} kcal.`}
+          {plan.limited && plan.effectiveRate > 0 && ` Gerçekçi hız haftada ${text(plan.effectiveRate)} kg.`}
           {profile.weightKg <= profile.goalKg && ' Hedef kilodasın; hedef, kilonu koruyacak şekilde hesaplandı.'}
         </p>
+      )}
+      {profile.tdeeAdjustment !== 0 && (
+        <>
+          <p class="note">Kayıtlarından gelen düzeltme uygulanıyor: {profile.tdeeAdjustment > 0 ? '+' : ''}{profile.tdeeAdjustment} kcal.</p>
+          <button type="button" onClick={() => { setReset(true); setSaved(false); }}>Düzeltmeyi sıfırla</button>
+        </>
+      )}
+      {initial && initial.tdeeAdjustment !== 0 && profile.tdeeAdjustment === 0 && (
+        <p class="warn">Kayıtlarından gelen düzeltme, kaydedince sıfırlanacak.</p>
       )}
       {errors.map((e) => <p class="error" key={e}>{e}</p>)}
       <button class="primary" type="submit">Kaydet</button>

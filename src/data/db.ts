@@ -28,8 +28,9 @@ const DEFAULT_LOCAL: Local = { apiKey: '', model: 'gemini-3.5-flash-lite', lastB
 
 let connection: Promise<IDBPDatabase<Schema>> | null = null;
 
-function db() {
-  connection ??= openDB<Schema>('kalori', 1, {
+function open() {
+  if (connection) return connection;
+  const opening = openDB<Schema>('kalori', 1, {
     upgrade(d) {
       d.createObjectStore('profile');
       d.createObjectStore('entries', { keyPath: 'id' }).createIndex('date', 'date');
@@ -37,30 +38,48 @@ function db() {
       d.createObjectStore('targets', { keyPath: 'from' });
       d.createObjectStore('local');
     },
+    terminated() {
+      connection = null;
+    },
   });
-  return connection;
+  opening.catch(() => {
+    if (connection === opening) connection = null;
+  });
+  return (connection = opening);
+}
+
+/** iOS askıdaki uygulamanın bağlantısını kapatabilir; bir kez yeniden açıp dener. */
+async function run<T>(work: (d: IDBPDatabase<Schema>) => Promise<T>): Promise<T> {
+  try {
+    return await work(await open());
+  } catch (error) {
+    if (!['InvalidStateError', 'UnknownError'].includes((error as Error).name)) throw error;
+    connection = null;
+    return work(await open());
+  }
 }
 
 export async function closeDb(): Promise<void> {
-  if (connection) (await connection).close();
+  const current = connection;
   connection = null;
+  await current?.then((d) => d.close(), () => {});
 }
 
 export async function getProfile(): Promise<Profile | null> {
-  return (await (await db()).get('profile', 'me')) ?? null;
+  return (await run((d) => d.get('profile', 'me'))) ?? null;
 }
 
 export async function saveProfile(p: Profile): Promise<void> {
-  await (await db()).put('profile', p, 'me');
+  await run((d) => d.put('profile', p, 'me'));
 }
 
 export async function listEntries(from: string, to: string): Promise<Entry[]> {
-  const all = await (await db()).getAllFromIndex('entries', 'date', IDBKeyRange.bound(from, to));
+  const all = await run((d) => d.getAllFromIndex('entries', 'date', IDBKeyRange.bound(from, to)));
   return all.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
 }
 
 export async function recentEntries(limit: number): Promise<Entry[]> {
-  const all = await (await db()).getAll('entries');
+  const all = await run((d) => d.getAll('entries'));
   const seen = new Set<string>();
   const result: Entry[] = [];
   for (const e of all.sort((a, b) => b.createdAt - a.createdAt)) {
@@ -74,52 +93,58 @@ export async function recentEntries(limit: number): Promise<Entry[]> {
 }
 
 export async function saveEntry(e: Entry): Promise<void> {
-  await (await db()).put('entries', e);
+  await run((d) => d.put('entries', e));
 }
 
 export async function deleteEntry(id: string): Promise<void> {
-  await (await db()).delete('entries', id);
+  await run((d) => d.delete('entries', id));
 }
 
 export async function listWeights(): Promise<Weight[]> {
-  return (await db()).getAll('weights');
+  return run((d) => d.getAll('weights'));
 }
 
 export async function saveWeight(w: Weight): Promise<void> {
-  await (await db()).put('weights', w);
+  await run((d) => d.put('weights', w));
+}
+
+export async function deleteWeight(date: string): Promise<void> {
+  await run((d) => d.delete('weights', date));
 }
 
 export async function listTargets(): Promise<TargetRecord[]> {
-  return (await db()).getAll('targets');
+  return run((d) => d.getAll('targets'));
 }
 
 export async function saveTarget(t: TargetRecord): Promise<void> {
-  await (await db()).put('targets', t);
+  await run((d) => d.put('targets', t));
 }
 
 export async function getLocal(): Promise<Local> {
-  return { ...DEFAULT_LOCAL, ...(await (await db()).get('local', 'me')) };
+  return { ...DEFAULT_LOCAL, ...(await run((d) => d.get('local', 'me'))) };
 }
 
 export async function saveLocal(patch: Partial<Local>): Promise<void> {
   const next = { ...(await getLocal()), ...patch };
-  await (await db()).put('local', next, 'me');
+  await run((d) => d.put('local', next, 'me'));
 }
 
 export async function replaceAll(data: UserData): Promise<void> {
-  const tx = (await db()).transaction(['profile', 'entries', 'weights', 'targets'], 'readwrite');
-  const profile = tx.objectStore('profile');
-  const entries = tx.objectStore('entries');
-  const weights = tx.objectStore('weights');
-  const targets = tx.objectStore('targets');
-  await Promise.all([
-    profile.clear(), entries.clear(), weights.clear(), targets.clear(),
-    ...(data.profile ? [profile.put(data.profile, 'me')] : []),
-    ...data.entries.map((e) => entries.put(e)),
-    ...data.weights.map((w) => weights.put(w)),
-    ...data.targets.map((t) => targets.put(t)),
-    tx.done,
-  ]);
+  await run(async (d) => {
+    const tx = d.transaction(['profile', 'entries', 'weights', 'targets'], 'readwrite');
+    const profile = tx.objectStore('profile');
+    const entries = tx.objectStore('entries');
+    const weights = tx.objectStore('weights');
+    const targets = tx.objectStore('targets');
+    await Promise.all([
+      profile.clear(), entries.clear(), weights.clear(), targets.clear(),
+      ...(data.profile ? [profile.put(data.profile, 'me')] : []),
+      ...data.entries.map((e) => entries.put(e)),
+      ...data.weights.map((w) => weights.put(w)),
+      ...data.targets.map((t) => targets.put(t)),
+      tx.done,
+    ]);
+  });
 }
 
 /** Profilden güncel hedefi hesaplayıp bugünden itibaren geçerli kılar. */

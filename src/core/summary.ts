@@ -1,5 +1,5 @@
 import { computePlan, KCAL_PER_KG } from './calc';
-import { addDays, weekDates } from './dates';
+import { addDays, localDate, weekDates } from './dates';
 import type { Entry, Profile, TargetRecord, Weight } from './types';
 
 export interface DaySummary {
@@ -37,11 +37,15 @@ export function daySummary(date: string, entries: Entry[], targets: TargetRecord
   };
 }
 
-export function weekSummary(date: string, entries: Entry[], targets: TargetRecord[]): WeekSummary {
+export function weekSummary(
+  date: string, entries: Entry[], targets: TargetRecord[], today: string = localDate(),
+): WeekSummary {
   const days = weekDates(date).map((d) => daySummary(d, entries, targets));
   const budget = sum(days.map((d) => d.target));
   const eaten = sum(days.map((d) => d.kcal));
-  return { days, budget, eaten, remaining: budget - eaten, deficit: sum(days.map((d) => d.deficit ?? 0)) };
+  // Bitmemiş gün açık sayılmaz; yoksa sabah kahvaltısı büyük açık gösterir.
+  const deficit = sum(days.filter((d) => d.date < today).map((d) => d.deficit ?? 0));
+  return { days, budget, eaten, remaining: budget - eaten, deficit };
 }
 
 /** Gerçek kilo değişiminden günlük harcamayı tahmin eder (son 28 gün, bugün hariç). */

@@ -14,6 +14,7 @@ export function App() {
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
   const [tab, setTab] = useState<Tab>('Bugün');
   const [failed, setFailed] = useState(false);
+  const [restores, setRestores] = useState(0);
   const load = () => getProfile().then(setProfile, () => setFailed(true));
   useEffect(() => { void load(); }, []);
 
@@ -31,10 +32,13 @@ export function App() {
   return (
     <>
       <main>
-        {tab === 'Bugün' && <TodayScreen onSettings={() => setTab('Ayarlar')} />}
+        {/* Bugün hep açık kalır: yazılan öğün sekme değişince silinmesin. */}
+        <div hidden={tab !== 'Bugün'}>
+          <TodayScreen key={restores} active={tab === 'Bugün'} onSettings={() => setTab('Ayarlar')} />
+        </div>
         {tab === 'Hafta' && <WeekScreen />}
         {tab === 'Kilo' && <WeightScreen onChanged={load} />}
-        {tab === 'Ayarlar' && <SettingsScreen onChanged={load} />}
+        {tab === 'Ayarlar' && <SettingsScreen onChanged={load} onRestored={() => { setRestores((n) => n + 1); void load(); }} />}
       </main>
       <nav>
         {TABS.map((t) => (

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
-import { parseNumber, scaleItem } from '../core/calc';
+import { parseCalories, parseNumber, scaleItem } from '../core/calc';
 import { once } from '../core/once';
 import type { FoodItem } from '../core/types';
 
@@ -16,7 +16,7 @@ const toRow = (i: FoodItem): Row => ({ base: i, name: i.name, grams: text(i.gram
 
 function toItem(row: Row): FoodItem | null {
   const name = row.name.trim();
-  const kcal = parseNumber(row.kcal);
+  const kcal = parseCalories(row.kcal);
   const protein = row.protein.trim() ? parseNumber(row.protein) : 0;
   const grams = row.grams.trim() ? parseNumber(row.grams) : null;
   if (!name || kcal === null || protein === null || (row.grams.trim() && grams === null)) return null;
@@ -65,7 +65,7 @@ export function EntryEditor(props: {
     }
   }), []);
 
-  const total = rows.reduce((sum, r) => sum + (parseNumber(r.kcal) ?? 0), 0);
+  const total = rows.reduce((sum, r) => sum + (parseCalories(r.kcal) ?? 0), 0);
 
   return (
     <div>

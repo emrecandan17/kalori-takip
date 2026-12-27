@@ -82,3 +82,33 @@ test('son yenenler yeniden eskiye ve tekrarsız', async () => {
 test('yerel ayarlar varsayılanı', async () => {
   expect(await db.getLocal()).toEqual({ apiKey: '', model: 'gemini-3.5-flash-lite', lastBackupAt: null });
 });
+
+test('tartı silinebilir', async () => {
+  await db.saveWeight({ date: '2026-12-26', kg: 87 });
+  await db.saveWeight({ date: '2026-12-27', kg: 70 });
+  await db.deleteWeight('2026-12-26');
+  expect(await db.listWeights()).toEqual([{ date: '2026-12-27', kg: 70 }]);
+});
+
+test('açılamayan bağlantı sonraki denemede yeniden açılır', async () => {
+  const wait = (r: IDBRequest) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = no; });
+  ((await wait(indexedDB.open('kalori', 2))) as IDBDatabase).close();
+  await expect(db.listWeights()).rejects.toThrow();
+  await wait(indexedDB.deleteDatabase('kalori'));
+  expect(await db.listWeights()).toEqual([]);
+});
+
+test('sistemin kapattığı bağlantı yeniden açılır', async () => {
+  const factory = new IDBFactory();
+  const opened: IDBOpenDBRequest[] = [];
+  globalThis.indexedDB = {
+    open: (name: string, version?: number) => {
+      const request = factory.open(name, version);
+      opened.push(request);
+      return request;
+    },
+  } as IDBFactory;
+  await db.saveWeight({ date: '2026-12-27', kg: 70 });
+  opened[0].result.close();
+  expect(await db.listWeights()).toEqual([{ date: '2026-12-27', kg: 70 }]);
+});

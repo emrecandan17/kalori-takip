@@ -6,7 +6,7 @@ import { ProfileForm } from './ProfileForm';
 
 const BACKUP_DAYS = 14;
 
-export function SettingsScreen({ onChanged }: { onChanged(): void }) {
+export function SettingsScreen({ onChanged, onRestored }: { onChanged(): void; onRestored(): void }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [local, setLocal] = useState<Local | null>(null);
   const [remind, setRemind] = useState(false);
@@ -21,7 +21,7 @@ export function SettingsScreen({ onChanged }: { onChanged(): void }) {
       const hasEntries = (await listEntries('0000-00-00', '9999-99-99')).length > 0;
       const old = !l.lastBackupAt || Date.now() - Date.parse(l.lastBackupAt) > BACKUP_DAYS * 86_400_000;
       setRemind(hasEntries && old);
-    })();
+    })().catch(() => setMessage('Veriler okunamadı. Uygulamayı kapatıp yeniden aç.'));
   }, [version]);
 
   if (!local || !profile) return null;
@@ -34,8 +34,8 @@ export function SettingsScreen({ onChanged }: { onChanged(): void }) {
   async function download() {
     setMessage('');
     const name = `kalori-yedek-${new Date().toISOString().slice(0, 10)}.json`;
-    const file = new File([await exportBackup()], name, { type: 'application/json' });
     try {
+      const file = new File([await exportBackup()], name, { type: 'application/json' });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file] });
       } else {
@@ -61,7 +61,7 @@ export function SettingsScreen({ onChanged }: { onChanged(): void }) {
       setMessage('Yedek geri yüklendi.');
       setProfile(null);
       setVersion((v) => v + 1);
-      onChanged();
+      onRestored();
     } catch (error) {
       setMessage((error as Error).message);
     }

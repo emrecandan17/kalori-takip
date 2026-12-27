@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { computePlan, parseNumber, scaleItem, validateProfile } from '../src/core/calc';
+import { carryAdjustment, computePlan, parseCalories, parseNumber, scaleItem, validateProfile } from '../src/core/calc';
 import type { Profile } from '../src/core/types';
 
 const base: Profile = {
@@ -45,4 +45,26 @@ test('gram ölçekleme', () => {
     .toMatchObject({ grams: 150, kcal: 195, protein: 4.5 });
   expect(scaleItem({ name: 'x', grams: 0, kcal: 50, protein: 1 }, 100).kcal).toBe(50);
   expect(scaleItem({ name: 'y', grams: null, kcal: 50, protein: 1 }, 100).kcal).toBe(50);
+});
+
+test('hedef kiloda da güvenlik sınırı geçerli', () => {
+  const p = computePlan({ ...base, sex: 'female', age: 65, heightCm: 152, weightKg: 45, goalKg: 45, activity: 'low' });
+  expect(p.target).toBe(1200);
+  expect(p.limited).toBe(true);
+});
+
+test('binlik ayraçlı kalori', () => {
+  expect(parseCalories('1.250')).toBe(1250);
+  expect(parseCalories('250')).toBe(250);
+  expect(parseCalories('12,5')).toBe(12.5);
+  expect(parseCalories('abc')).toBeNull();
+});
+
+test('düzeltme yalnız hesap temeli aynıysa korunur', () => {
+  const corrected = { ...base, tdeeAdjustment: -500 };
+  expect(carryAdjustment(corrected, { ...base, weightKg: 85, goalKg: 78, rate: 0.25 })).toBe(-500);
+  for (const changed of [{ activity: 'low' as const }, { sex: 'female' as const }, { age: 31 }, { heightCm: 181 }]) {
+    expect(carryAdjustment(corrected, { ...base, ...changed })).toBe(0);
+  }
+  expect(carryAdjustment(null, base)).toBe(0);
 });

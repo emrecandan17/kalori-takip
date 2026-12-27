@@ -3,7 +3,7 @@ import { parseNumber } from '../core/calc';
 import { addDays, localDate } from '../core/dates';
 import { suggestAdjustment } from '../core/summary';
 import type { Profile, Weight } from '../core/types';
-import { getProfile, listEntries, listWeights, refreshTarget, saveProfile, saveWeight } from '../data/db';
+import { deleteWeight, getProfile, listEntries, listWeights, refreshTarget, saveProfile, saveWeight } from '../data/db';
 
 const text = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 
@@ -30,6 +30,7 @@ export function WeightScreen({ onChanged }: { onChanged(): void }) {
   const [weights, setWeights] = useState<Weight[]>([]);
   const [suggestion, setSuggestion] = useState<{ tdee: number; adjustment: number } | null>(null);
   const [value, setValue] = useState('');
+  const [date, setDate] = useState(localDate);
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0);
 
@@ -42,7 +43,7 @@ export function WeightScreen({ onChanged }: { onChanged(): void }) {
       setProfile(p);
       setWeights(w);
       setSuggestion(p ? suggestAdjustment(today, p, entries, w) : null);
-    })();
+    })().catch(() => setError('Kayıtlar okunamadı. Uygulamayı kapatıp yeniden aç.'));
   }, [version]);
 
   if (!profile) return null;
@@ -50,8 +51,24 @@ export function WeightScreen({ onChanged }: { onChanged(): void }) {
   async function apply(next: Profile) {
     await saveProfile(next);
     await refreshTarget(next);
+  }
+
+  // Yazma işleminden sonra ekranı yeniler; hata olursa söyler.
+  async function change(work: () => Promise<void>) {
+    try {
+      await work();
+      setError('');
+    } catch {
+      setError('Kaydedilemedi. Uygulamayı kapatıp yeniden aç.');
+    }
     setVersion((v) => v + 1);
     onChanged();
+  }
+
+  /** Hedef her zaman en yeni tarihli tartıya göre hesaplanır. */
+  async function applyLatest() {
+    const latest = (await listWeights()).at(-1);
+    if (latest) await apply({ ...profile!, weightKg: latest.kg });
   }
 
   async function submit(event: Event) {
@@ -61,11 +78,23 @@ export function WeightScreen({ onChanged }: { onChanged(): void }) {
       setError('Kilo 30 ile 300 kg arasında olmalı.');
       return;
     }
-    setError('');
-    await saveWeight({ date: localDate(), kg });
-    const latest = (await listWeights()).at(-1)!;
-    setValue('');
-    await apply({ ...profile!, weightKg: latest.kg });
+    if (!date || date > localDate()) {
+      setError('Tarih bugün ya da öncesi olmalı.');
+      return;
+    }
+    await change(async () => {
+      await saveWeight({ date, kg });
+      setValue('');
+      await applyLatest();
+    });
+  }
+
+  function remove(w: Weight) {
+    if (!confirm(`${text(w.kg)} kg tartısı silinsin mi?`)) return;
+    void change(async () => {
+      await deleteWeight(w.date);
+      await applyLatest();
+    });
   }
 
   const current = weights.at(-1)?.kg ?? profile.weightKg;
@@ -81,7 +110,11 @@ export function WeightScreen({ onChanged }: { onChanged(): void }) {
 
       <form onSubmit={submit}>
         <label>
-          Bugünkü tartı (kg)
+          Tarih
+          <input type="date" max={localDate()} value={date} onInput={(e) => setDate(e.currentTarget.value)} />
+        </label>
+        <label>
+          Tartı (kg)
           <input inputMode="decimal" value={value} onInput={(e) => setValue(e.currentTarget.value)} />
         </label>
         {error && <p class="error">{error}</p>}
@@ -91,7 +124,7 @@ export function WeightScreen({ onChanged }: { onChanged(): void }) {
       {suggestion && (
         <div class="card">
           <p>Kayıtlarına göre günlük harcaman yaklaşık <strong>{suggestion.tdee} kcal</strong>. Uygulayayım mı?</p>
-          <button class="primary" onClick={() => void apply({ ...profile, tdeeAdjustment: suggestion.adjustment })}>Uygula</button>
+          <button class="primary" onClick={() => void change(() => apply({ ...profile, tdeeAdjustment: suggestion.adjustment }))}>Uygula</button>
           <button onClick={() => setSuggestion(null)}>Şimdi değil</button>
         </div>
       )}
@@ -100,6 +133,13 @@ export function WeightScreen({ onChanged }: { onChanged(): void }) {
         <>
           <h2>Grafik</h2>
           <div class="card"><Chart weights={weights} goal={profile.goalKg} /></div>
+          <h2>Tartılar</h2>
+          {[...weights].reverse().map((w) => (
+            <div class="row" key={w.date}>
+              <p>{new Date(`${w.date}T12:00`).toLocaleDateString('tr-TR')} · {text(w.kg)} kg</p>
+              <button class="danger narrow" onClick={() => remove(w)}>Sil</button>
+            </div>
+          ))}
         </>
       )}
     </>

@@ -11,12 +11,16 @@ export function WeekScreen() {
   const [date, setDate] = useState(localDate);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [targets, setTargets] = useState<TargetRecord[]>([]);
+  const [error, setError] = useState('');
   const dates = weekDates(date);
   const isCurrent = dates.includes(localDate());
 
   useEffect(() => {
-    void listEntries(dates[0], dates[6]).then(setEntries);
-    void listTargets().then(setTargets);
+    Promise.all([listEntries(dates[0], dates[6]), listTargets()]).then(([e, t]) => {
+      setEntries(e);
+      setTargets(t);
+      setError('');
+    }, () => setError('Kayıtlar okunamadı. Uygulamayı kapatıp yeniden aç.'));
   }, [date]);
 
   const week = weekSummary(date, entries, targets);
@@ -26,6 +30,7 @@ export function WeekScreen() {
   return (
     <>
       <h1>Hafta</h1>
+      {error && <p class="error">{error}</p>}
       <div class="row">
         <button class="narrow" aria-label="Önceki hafta" onClick={() => setDate(addDays(date, -7))}>‹</button>
         <p style={{ textAlign: 'center' }}>{short(dates[0])} – {short(dates[6])}</p>
@@ -58,7 +63,7 @@ export function WeekScreen() {
         <p>Yenen: <strong>{week.eaten} kcal</strong></p>
         <p>{week.remaining < 0 ? 'Aşılan' : 'Kalan'}: <strong>{Math.abs(week.remaining)} kcal</strong></p>
         <p>Oluşan {week.deficit < 0 ? 'fazla' : 'açık'}: <strong>{Math.abs(week.deficit)} kcal</strong></p>
-        <p class="note">Açık yalnız kayıt girdiğin günlerden hesaplanır.</p>
+        <p class="note">Açık, kayıt girdiğin ve bitmiş günlerden hesaplanır; bugün yarın eklenir.</p>
       </div>
     </>
   );

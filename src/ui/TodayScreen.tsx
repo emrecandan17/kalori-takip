@@ -9,7 +9,7 @@ import { EntryEditor } from './EntryEditor';
 const label = (date: string) =>
   new Date(`${date}T12:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
 
-export function TodayScreen({ onSettings }: { onSettings(): void }) {
+export function TodayScreen({ active, onSettings }: { active: boolean; onSettings(): void }) {
   const [today, setToday] = useState(localDate);
   const [date, setDate] = useState(localDate);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -17,6 +17,7 @@ export function TodayScreen({ onSettings }: { onSettings(): void }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Entry | null>(null);
   const [version, setVersion] = useState(0);
+  const [error, setError] = useState('');
 
   // Uygulama gece yarısını açık geçirirse yeni güne geç.
   useEffect(() => {
@@ -31,9 +32,13 @@ export function TodayScreen({ onSettings }: { onSettings(): void }) {
   }, [today]);
 
   useEffect(() => {
-    void listEntries(date, date).then(setEntries);
-    void listTargets().then(setTargets);
-  }, [date, version]);
+    if (!active) return;
+    Promise.all([listEntries(date, date), listTargets()]).then(([e, t]) => {
+      setEntries(e);
+      setTargets(t);
+      setError('');
+    }, () => setError('Kayıtlar okunamadı. Uygulamayı kapatıp yeniden aç.'));
+  }, [date, version, active]);
 
   const done = () => {
     setAdding(false);
@@ -58,14 +63,17 @@ export function TodayScreen({ onSettings }: { onSettings(): void }) {
         <EntryEditor items={editing.items} estimate={editing.source !== 'manual'}
           onSave={(items) => saveEntry({ ...editing, items }).then(done)} onCancel={done} />
         <button class="danger" onClick={() => {
-          if (confirm('Bu öğün silinsin mi?')) void deleteEntry(editing.id).then(done);
+          if (!confirm('Bu öğün silinsin mi?')) return;
+          deleteEntry(editing.id).then(done, () => setError('Silinemedi. Tekrar dene.'));
         }}>Öğünü sil</button>
+        {error && <p class="error">{error}</p>}
       </>
     );
   }
 
   const summary = daySummary(date, entries, targets);
   const left = summary.target - summary.kcal;
+  const deficit = summary.deficit;
 
   return (
     <>
@@ -79,7 +87,14 @@ export function TodayScreen({ onSettings }: { onSettings(): void }) {
         <div class={left < 0 ? 'big error' : 'big'}>{Math.abs(left)}</div>
         <p>{left < 0 ? 'kcal aşıldı' : 'kcal kaldı'}</p>
         <p class="note">Yenen {summary.kcal} / {summary.target} kcal · Protein {String(summary.protein).replace('.', ',')} g</p>
+        {deficit !== null && (
+          <p class="note">
+            {date === today ? 'Gün böyle biterse ' : 'Bu günün '}
+            {deficit < 0 ? 'fazlası' : 'açığı'}: {Math.abs(deficit)} kcal
+          </p>
+        )}
       </div>
+      {error && <p class="error">{error}</p>}
 
       <button class="primary" onClick={() => setAdding(true)}>Ekle</button>
 
