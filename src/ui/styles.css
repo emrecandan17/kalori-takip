@@ -1,0 +1,49 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7f5; --card: #fff; --text: #1b1f1c; --muted: #667067;
+  --line: #dde1dc; --accent: #1f7a4d; --on-accent: #fff; --bad: #b3261e; --warn: #8a5a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101311; --card: #1a1f1c; --text: #e8ece9; --muted: #9aa59d;
+    --line: #2c332e; --accent: #4cc38a; --on-accent: #08130d; --bad: #ff8a80; --warn: #ffc55c;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 -apple-system, system-ui, sans-serif; }
+main {
+  max-width: 480px; margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));
+}
+h1 { font-size: 26px; margin: 0 0 16px; }
+h2 { font-size: 18px; margin: 28px 0 10px; }
+label { display: block; margin-bottom: 12px; color: var(--muted); font-size: 14px; }
+input, select, textarea, button {
+  display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 12px;
+  font: inherit; font-size: 16px; color: var(--text); background: var(--card);
+  border: 1px solid var(--line); border-radius: 10px;
+}
+textarea { min-height: 88px; resize: vertical; }
+button { cursor: pointer; }
+button:disabled { opacity: 0.5; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.danger { color: var(--bad); }
+a { color: var(--accent); }
+.note { color: var(--muted); font-size: 14px; }
+.error { color: var(--bad); }
+.warn { color: var(--warn); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row > * { flex: 1; min-width: 0; }
+.row > .narrow { flex: 0 0 52px; }
+.big { font-size: 44px; font-weight: 700; line-height: 1.1; }
+.entry { text-align: left; display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--warn); color: var(--warn); font-size: 12px; }
+nav {
+  position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; background: var(--card);
+  border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+}
+nav button { border: 0; margin: 0; }
+nav button.active { color: var(--accent); font-weight: 700; }
+svg { width: 100%; height: auto; display: block; }
+svg text { fill: var(--muted); font-size: 11px; }

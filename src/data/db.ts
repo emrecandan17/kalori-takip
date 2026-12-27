@@ -1,4 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { computePlan } from '../core/calc';
+import { localDate } from '../core/dates';
 import type { Entry, Profile, TargetRecord, Weight } from '../core/types';
 
 export interface Local {
@@ -118,4 +120,10 @@ export async function replaceAll(data: UserData): Promise<void> {
     ...data.targets.map((t) => targets.put(t)),
     tx.done,
   ]);
+}
+
+/** Profilden güncel hedefi hesaplayıp bugünden itibaren geçerli kılar. */
+export async function refreshTarget(profile: Profile): Promise<void> {
+  const { tdee, target } = computePlan(profile);
+  await saveTarget({ from: localDate(), tdee, target });
 }
