@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { parseNumber } from '../core/calc';
 import type { Water } from '../core/types';
 import { getWater, updateWater } from '../data/db';
+import { Icon } from './Icon';
 
 const litres = (ml: number) => String(Math.round(ml / 100) / 10).replace('.', ',');
 
@@ -38,6 +39,7 @@ export function WaterCard({ date, goal }: { date: string; goal: number }) {
   return (
     <section class="card">
       <div class="row">
+        <Icon name="drop" />
         <h3>Su</h3>
         <p class="kcal"><strong>{litres(drunk)}</strong> / {litres(goal)} L</p>
       </div>

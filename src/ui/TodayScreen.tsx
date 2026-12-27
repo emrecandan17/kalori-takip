@@ -7,6 +7,7 @@ import { waterGoalMl } from '../core/water';
 import { deleteEntry, getProfile, listEntries, listTargets, saveEntry } from '../data/db';
 import { AddFood } from './AddFood';
 import { EntryEditor } from './EntryEditor';
+import { Icon } from './Icon';
 import { MealSelect } from './MealSelect';
 import { Suggestions } from './Suggestions';
 import { WaterCard } from './WaterCard';
@@ -115,10 +116,12 @@ export function TodayScreen({ active, onSettings }: { active: boolean; onSetting
       <div class="card">
         <div class="totals">
           <div>
+            <Icon name="flame" />
             <div class={left < 0 ? 'big error' : 'big'}>{Math.abs(left)}</div>
             <p>{left < 0 ? 'kcal aşıldı' : 'kcal kaldı'}</p>
           </div>
           <div>
+            <Icon name="meal" />
             <div class="big">{summary.kcal}</div>
             <p>kcal alındı</p>
           </div>
