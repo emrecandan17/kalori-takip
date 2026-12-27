@@ -3,6 +3,7 @@ import type { Profile } from '../core/types';
 import { getProfile } from '../data/db';
 import { ProfileForm } from './ProfileForm';
 import { SettingsScreen } from './SettingsScreen';
+import { TodayScreen } from './TodayScreen';
 
 const TABS = ['Bugün', 'Hafta', 'Kilo', 'Ayarlar'] as const;
 type Tab = (typeof TABS)[number];
@@ -28,6 +29,7 @@ export function App() {
   return (
     <>
       <main>
+        {tab === 'Bugün' && <TodayScreen onSettings={() => setTab('Ayarlar')} />}
         {tab === 'Ayarlar' && <SettingsScreen onChanged={load} />}
       </main>
       <nav>
