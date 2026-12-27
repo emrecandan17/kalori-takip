@@ -4,6 +4,8 @@ import { getProfile } from '../data/db';
 import { ProfileForm } from './ProfileForm';
 import { SettingsScreen } from './SettingsScreen';
 import { TodayScreen } from './TodayScreen';
+import { WeekScreen } from './WeekScreen';
+import { WeightScreen } from './WeightScreen';
 
 const TABS = ['Bugün', 'Hafta', 'Kilo', 'Ayarlar'] as const;
 type Tab = (typeof TABS)[number];
@@ -30,6 +32,8 @@ export function App() {
     <>
       <main>
         {tab === 'Bugün' && <TodayScreen onSettings={() => setTab('Ayarlar')} />}
+        {tab === 'Hafta' && <WeekScreen />}
+        {tab === 'Kilo' && <WeightScreen onChanged={load} />}
         {tab === 'Ayarlar' && <SettingsScreen onChanged={load} />}
       </main>
       <nav>
