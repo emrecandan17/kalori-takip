@@ -2,11 +2,14 @@ import { useEffect, useState } from 'preact/hooks';
 import { addDays, localDate } from '../core/dates';
 import { daySummary } from '../core/summary';
 import { MEALS } from '../core/meals';
-import type { Entry, Meal, TargetRecord } from '../core/types';
-import { deleteEntry, listEntries, listTargets, saveEntry } from '../data/db';
+import type { Entry, FoodItem, Meal, Profile, TargetRecord } from '../core/types';
+import { waterGoalMl } from '../core/water';
+import { deleteEntry, getProfile, listEntries, listTargets, saveEntry } from '../data/db';
 import { AddFood } from './AddFood';
 import { EntryEditor } from './EntryEditor';
 import { MealSelect } from './MealSelect';
+import { Suggestions } from './Suggestions';
+import { WaterCard } from './WaterCard';
 
 const label = (date: string) =>
   new Date(`${date}T12:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
@@ -20,6 +23,8 @@ export function TodayScreen({ active, onSettings }: { active: boolean; onSetting
   const [editing, setEditing] = useState<Entry | null>(null);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState('');
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [chosen, setChosen] = useState<{ meal: Meal; items: FoodItem[] } | null>(null);
 
   // Uygulama gece yarısını açık geçirirse yeni güne geç.
   useEffect(() => {
@@ -35,7 +40,8 @@ export function TodayScreen({ active, onSettings }: { active: boolean; onSetting
 
   useEffect(() => {
     if (!active) return;
-    Promise.all([listEntries(date, date), listTargets()]).then(([e, t]) => {
+    Promise.all([listEntries(date, date), listTargets(), getProfile()]).then(([e, t, p]) => {
+      setProfile(p);
       setEntries(e);
       setTargets(t);
       setError('');
@@ -45,6 +51,7 @@ export function TodayScreen({ active, onSettings }: { active: boolean; onSetting
   const done = () => {
     setAdding(null);
     setEditing(null);
+    setChosen(null);
     setVersion((v) => v + 1);
   };
 
@@ -54,6 +61,17 @@ export function TodayScreen({ active, onSettings }: { active: boolean; onSetting
         <h1>Yemek ekle</h1>
         <p class="note">{label(date)}</p>
         <AddFood date={date} initialMeal={adding} onDone={done} onSettings={onSettings} />
+      </>
+    );
+  }
+
+  if (chosen) {
+    return (
+      <>
+        <h1>Öneriyi ekle</h1>
+        <MealSelect value={chosen.meal} onChange={(meal) => setChosen({ ...chosen, meal })} />
+        <EntryEditor items={chosen.items} estimate onCancel={done}
+          onSave={(items) => saveEntry({ id: crypto.randomUUID(), date, createdAt: Date.now(), source: 'manual', meal: chosen.meal, items }).then(done)} />
       </>
     );
   }
@@ -95,9 +113,17 @@ export function TodayScreen({ active, onSettings }: { active: boolean; onSetting
       </div>
 
       <div class="card">
-        <div class={left < 0 ? 'big error' : 'big'}>{Math.abs(left)}</div>
-        <p>{left < 0 ? 'kcal aşıldı' : 'kcal kaldı'}</p>
-        <p class="note">Yenen {summary.kcal} / {summary.target} kcal · Protein {String(summary.protein).replace('.', ',')} g</p>
+        <div class="totals">
+          <div>
+            <div class={left < 0 ? 'big error' : 'big'}>{Math.abs(left)}</div>
+            <p>{left < 0 ? 'kcal aşıldı' : 'kcal kaldı'}</p>
+          </div>
+          <div>
+            <div class="big">{summary.kcal}</div>
+            <p>kcal alındı</p>
+          </div>
+        </div>
+        <p class="note">Hedef {summary.target} kcal · Protein {String(summary.protein).replace('.', ',')} g</p>
         {deficit !== null && (
           <p class="note">
             {date === today ? 'Gün böyle biterse ' : 'Bu günün '}
@@ -106,6 +132,8 @@ export function TodayScreen({ active, onSettings }: { active: boolean; onSetting
         )}
       </div>
       {error && <p class="error">{error}</p>}
+
+      {profile && <WaterCard date={date} goal={waterGoalMl(profile)} />}
 
       {(Object.keys(MEALS) as Meal[]).map((meal) => {
         const own = entries.filter((e) => e.meal === meal);
@@ -125,6 +153,10 @@ export function TodayScreen({ active, onSettings }: { active: boolean; onSetting
           <h3>Diğer</h3>
           {entries.filter((e) => !e.meal).map(row)}
         </section>
+      )}
+      {date === today && summary.target > 0 && (
+        <Suggestions key={version} left={left} eaten={entries.flatMap((e) => e.meal ?? [])}
+          onChoose={(meal, items) => setChosen({ meal, items })} />
       )}
     </>
   );

@@ -26,6 +26,7 @@ export function validateProfile(p: Profile): string[] {
   else if (within(p.heightCm, 120, 230) && p.goalKg / (p.heightCm / 100) ** 2 < 18.5) {
     errors.push('Bu hedef kilo boyuna göre sağlıksız derecede düşük.');
   }
+  if (p.waterMl !== undefined && !within(p.waterMl, 500, 5000)) errors.push('Su hedefi 0,5 ile 5 litre arasında olmalı.');
   return errors;
 }
 

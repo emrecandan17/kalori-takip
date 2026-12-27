@@ -14,6 +14,7 @@ export function ProfileForm({ initial, onSaved }: { initial: Profile | null; onS
   const [goal, setGoal] = useState(text(initial?.goalKg));
   const [activity, setActivity] = useState<Activity>(initial?.activity ?? 'light');
   const [rate, setRate] = useState<Rate>(initial?.rate ?? 0.5);
+  const [water, setWater] = useState(initial?.waterMl ? text(initial.waterMl / 1000) : '');
   const [errors, setErrors] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
   const [reset, setReset] = useState(false);
@@ -26,6 +27,7 @@ export function ProfileForm({ initial, onSaved }: { initial: Profile | null; onS
     goalKg: parseNumber(goal) ?? NaN,
     tdeeAdjustment: 0,
   };
+  if (water.trim()) profile.waterMl = Math.round((parseNumber(water) ?? NaN) * 1000);
   const carried = carryAdjustment(initial, profile);
   profile.tdeeAdjustment = reset ? 0 : carried;
   const plan = validateProfile(profile).length ? null : computePlan(profile);
@@ -84,6 +86,8 @@ export function ProfileForm({ initial, onSaved }: { initial: Profile | null; onS
           <option value="0.75">Haftada 0,75 kg</option>
         </select>
       </label>
+      {number('Su hedefi (litre, boş bırakırsan otomatik)', water, setWater)}
+      <p class="note">Böbrek ya da kalp rahatsızlığın varsa doktorunun söylediği miktarı yaz.</p>
       {plan && (
         <p class="note">
           Günlük harcaman yaklaşık {plan.tdee} kcal, hedefin <strong>{plan.target} kcal</strong>.

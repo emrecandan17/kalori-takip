@@ -113,3 +113,42 @@ test('sistemin kapattığı bağlantı yeniden açılır', async () => {
   opened[0].result.close();
   expect(await db.listWeights()).toEqual([{ date: '2026-12-27', kg: 70 }]);
 });
+
+test('su kaydı yedekte korunur; eski yedek de yüklenir', async () => {
+  await db.saveWater({ date: '2026-12-27', sips: [200, 500] });
+  const json = await exportBackup();
+  await db.saveWater({ date: '2026-12-27', sips: [] });
+  await importBackup(json);
+  expect(await db.getWater('2026-12-27')).toEqual({ date: '2026-12-27', sips: [200, 500] });
+  expect(await db.getWater('2026-12-26')).toEqual({ date: '2026-12-26', sips: [] });
+  const old = JSON.parse(json);
+  delete old.water;
+  await importBackup(JSON.stringify(old));
+  await expect(importBackup(json.replace('[200,500]', '["cok"]'))).rejects.toThrow();
+});
+
+test('eski sürüm veritabanı kayıtları silinmeden yükseltilir', async () => {
+  const wait = (r: IDBRequest) => new Promise<any>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = no; });
+  const request = indexedDB.open('kalori', 1);
+  request.onupgradeneeded = () => {
+    const d = request.result;
+    d.createObjectStore('profile');
+    d.createObjectStore('entries', { keyPath: 'id' }).createIndex('date', 'date');
+    d.createObjectStore('weights', { keyPath: 'date' });
+    d.createObjectStore('targets', { keyPath: 'from' });
+    d.createObjectStore('local');
+  };
+  const old = await wait(request);
+  await wait(old.transaction('entries', 'readwrite').objectStore('entries').put(entry('a', '2026-12-27', 1)));
+  old.close();
+  expect((await db.listEntries('2026-12-27', '2026-12-27')).map((e) => e.id)).toEqual(['a']);
+  expect((await db.getWater('2026-12-27')).sips).toEqual([]);
+});
+
+test('art arda eklenen su kaybolmaz', async () => {
+  await Promise.all([
+    db.updateWater('2026-12-27', (s) => [...s, 200]),
+    db.updateWater('2026-12-27', (s) => [...s, 500]),
+  ]);
+  expect((await db.getWater('2026-12-27')).sips).toEqual([200, 500]);
+});

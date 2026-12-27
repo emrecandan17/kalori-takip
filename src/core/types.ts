@@ -11,6 +11,8 @@ export interface Profile {
   activity: Activity;
   rate: Rate;
   tdeeAdjustment: number;
+  /** Elle belirlenen günlük su hedefi; yoksa kilodan hesaplanır. */
+  waterMl?: number;
 }
 
 export interface Plan {
@@ -49,4 +51,10 @@ export interface TargetRecord {
   from: string;
   tdee: number;
   target: number;
+}
+
+export interface Water {
+  date: string;
+  /** Her eklenen miktar (ml); geri alınabilsin diye ayrı tutulur. */
+  sips: number[];
 }

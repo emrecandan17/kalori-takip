@@ -46,6 +46,10 @@ section .entry { margin: 8px 0 0; }
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; margin-bottom: 8px; }
 .entry.picked { border-color: var(--accent); }
 .sticky { position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); margin-bottom: 8px; }
+.totals { display: grid; grid-template-columns: 1fr 1fr; text-align: center; }
+.totals p { margin: 0 0 8px; }
+progress { display: block; width: 100%; height: 10px; margin: 8px 0; accent-color: var(--accent); }
+.row input { margin-top: 0; }
 nav {
   position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; background: var(--card);
   border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom));

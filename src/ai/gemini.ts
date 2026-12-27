@@ -1,12 +1,14 @@
-import type { FoodItem } from '../core/types';
+import { MEALS } from '../core/meals';
+import type { FoodItem, Meal } from '../core/types';
 
-export type AiErrorKind = 'bad-key' | 'quota' | 'offline' | 'no-food' | 'bad-response' | 'service';
+export type AiErrorKind = 'bad-key' | 'quota' | 'offline' | 'no-food' | 'no-suggestion' | 'bad-response' | 'service';
 
 const MESSAGES: Record<AiErrorKind, string> = {
   'bad-key': 'Gemini anahtarı kabul edilmedi. Ayarlar’dan kontrol et.',
   quota: 'Ücretsiz kullanım kotası doldu. Daha sonra dene ya da elle gir.',
   offline: 'Bağlantı kurulamadı. İnternetini kontrol et ya da elle gir.',
   'no-food': 'Yemek tanınamadı. Yazarak tarif etmeyi dene.',
+  'no-suggestion': 'Kalan kalorine uyan bir öneri gelmedi. Tekrar dene.',
   'bad-response': 'Yapay zekâ anlaşılmayan bir yanıt verdi. Tekrar dene.',
   service: 'Yapay zekâ servisi şu an yanıt veremiyor. Tekrar dene ya da elle gir.',
 };
@@ -47,7 +49,7 @@ const SCHEMA = {
 
 const isAmount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
-function parseItems(body: any): FoodItem[] {
+function parseJson(body: any): any {
   if (body?.status !== 'completed') throw new AiError('bad-response');
   const text = (body.steps ?? [])
     .filter((s: any) => s?.type === 'model_output')
@@ -55,14 +57,15 @@ function parseItems(body: any): FoodItem[] {
     .filter((c: any) => c?.type === 'text')
     .map((c: any) => c.text)
     .join('');
-  let items: unknown;
   try {
-    items = JSON.parse(text).items;
+    return JSON.parse(text) ?? {};
   } catch {
     throw new AiError('bad-response');
   }
+}
+
+function toItems(items: unknown): FoodItem[] {
   if (!Array.isArray(items)) throw new AiError('bad-response');
-  if (!items.length) throw new AiError('no-food');
   return items.map((i: any) => {
     const name = typeof i?.name === 'string' ? i.name.trim() : '';
     if (!name || !isAmount(i.grams) || !isAmount(i.kcal) || !isAmount(i.protein)) throw new AiError('bad-response');
@@ -70,14 +73,9 @@ function parseItems(body: any): FoodItem[] {
   });
 }
 
-export async function analyzeFood(
-  input: { text?: string; imageBase64?: string },
-  opts: { apiKey: string; model: string; fetchFn?: typeof fetch },
-): Promise<FoodItem[]> {
-  const note = input.text?.trim();
-  const parts: object[] = [{ type: 'text', text: note ? `${PROMPT}\n\nÖğün: ${note}` : PROMPT }];
-  if (input.imageBase64) parts.push({ type: 'image', data: input.imageBase64, mime_type: 'image/jpeg' });
+type Options = { apiKey: string; model: string; fetchFn?: typeof fetch };
 
+async function request(parts: object[], schema: object, opts: Options): Promise<any> {
   let response: Response;
   let body: any;
   try {
@@ -90,7 +88,7 @@ export async function analyzeFood(
         model: opts.model,
         store: false,
         input: parts,
-        response_format: { type: 'text', mime_type: 'application/json', schema: SCHEMA },
+        response_format: { type: 'text', mime_type: 'application/json', schema },
       }),
       signal: AbortSignal.timeout(30_000),
     });
@@ -111,5 +109,28 @@ export async function analyzeFood(
   } catch {
     throw new AiError('bad-response');
   }
-  return parseItems(json);
+  return parseJson(json);
+}
+
+export async function analyzeFood(input: { text?: string; imageBase64?: string }, opts: Options): Promise<FoodItem[]> {
+  const note = input.text?.trim();
+  const parts: object[] = [{ type: 'text', text: note ? `${PROMPT}\n\nÖğün: ${note}` : PROMPT }];
+  if (input.imageBase64) parts.push({ type: 'image', data: input.imageBase64, mime_type: 'image/jpeg' });
+  const items = toItems((await request(parts, SCHEMA, opts)).items);
+  if (!items.length) throw new AiError('no-food');
+  return items;
+}
+
+export async function suggestAi(meal: Meal, kcalLeft: number, opts: Options): Promise<FoodItem[][]> {
+  const prompt = `${MEALS[meal]} için toplamı ${Math.round(kcalLeft)} kcal'i geçmeyen 3 farklı, sağlıklı ve evde yapılabilir öğün öner.
+- Türk mutfağını tercih et. Adlar Türkçe olsun.
+- Her yiyecek için gram, kalori (kcal) ve protein (gram) ver.`;
+  const schema = { type: 'object', properties: { options: { type: 'array', items: SCHEMA } }, required: ['options'] };
+  const { options } = await request([{ type: 'text', text: prompt }], schema, opts);
+  if (!Array.isArray(options)) throw new AiError('bad-response');
+  const fitting = options
+    .map((o: any) => toItems(o?.items))
+    .filter((items) => items.length && items.reduce((sum, i) => sum + i.kcal, 0) <= kcalLeft);
+  if (!fitting.length) throw new AiError('no-suggestion');
+  return fitting.slice(0, 3);
 }

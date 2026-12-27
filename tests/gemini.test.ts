@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { analyzeFood, AiError } from '../src/ai/gemini';
+import { analyzeFood, AiError, suggestAi } from '../src/ai/gemini';
 import { fitSize } from '../src/ai/image';
 
 const item = { name: 'haşlanmış yumurta', grams: 100, kcal: 155, protein: 13 };
@@ -69,4 +69,13 @@ test('fotoğraf boyutu', () => {
   expect(fitSize(4032, 3024, 1024)).toEqual({ width: 1024, height: 768 });
   expect(fitSize(3024, 4032, 1024)).toEqual({ width: 768, height: 1024 });
   expect(fitSize(800, 600, 1024)).toEqual({ width: 800, height: 600 });
+});
+
+test('yapay zekâ önerisi: kalanı aşan seçenekler elenir', async () => {
+  const option = (value: number) => ({ items: [{ ...item, kcal: value }] });
+  const options = { apiKey: 'SAHTE', model: 'm' };
+  const fit = respond(reply(JSON.stringify({ options: [option(300), option(900)] })));
+  expect(await suggestAi('dinner', 400, { ...options, fetchFn: fit })).toEqual([[{ ...item, kcal: 300 }]]);
+  const none = respond(reply(JSON.stringify({ options: [option(900)] })));
+  await expect(suggestAi('dinner', 400, { ...options, fetchFn: none })).rejects.toMatchObject({ kind: 'no-suggestion' });
 });
