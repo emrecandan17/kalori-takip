@@ -1,35 +1,36 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { AiError, analyzeFood } from '../ai/gemini';
 import { prepareImage } from '../ai/image';
 import { once } from '../core/once';
-import type { Entry, FoodItem } from '../core/types';
-import { getLocal, recentEntries, saveEntry } from '../data/db';
+import type { Entry, FoodItem, Meal } from '../core/types';
+import { getLocal, saveEntry } from '../data/db';
 import { EntryEditor } from './EntryEditor';
+import { FoodList } from './FoodList';
+import { MealSelect } from './MealSelect';
 
-const MODES = { text: 'Yazı', photo: 'Fotoğraf', manual: 'Elle', recent: 'Son yenenler' } as const;
+const MODES = { list: 'Sık yenenler', photo: 'Fotoğraf', text: 'Yazarak', manual: 'Elle' } as const;
 type Mode = keyof typeof MODES;
 
 interface Props {
   date: string;
+  initialMeal: Meal;
   onDone(): void;
   onSettings(): void;
 }
 
-export function AddFood({ date, onDone, onSettings }: Props) {
-  const [mode, setMode] = useState<Mode>('text');
+export function AddFood({ date, initialMeal, onDone, onSettings }: Props) {
+  const [meal, setMeal] = useState<Meal>(initialMeal);
+  const [mode, setMode] = useState<Mode>('list');
   const [description, setDescription] = useState('');
   const [note, setNote] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [draft, setDraft] = useState<{ items: FoodItem[]; source: Entry['source'] } | null>(null);
-  const [recent, setRecent] = useState<Entry[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [noKey, setNoKey] = useState(false);
 
-  useEffect(() => { recentEntries(15).then(setRecent, () => setError('Kayıtlar okunamadı.')); }, []);
-
   const save = (items: FoodItem[], source: Entry['source']) =>
-    saveEntry({ id: crypto.randomUUID(), date, createdAt: Date.now(), source, items }).then(onDone);
+    saveEntry({ id: crypto.randomUUID(), date, createdAt: Date.now(), source, meal, items }).then(onDone);
 
   const analyze = useMemo(() => once(async (source: 'text' | 'photo', text: string, file: File | null) => {
     setError('');
@@ -50,13 +51,14 @@ export function AddFood({ date, onDone, onSettings }: Props) {
     }
   }), []);
 
-  const repeat = useMemo(() => once((entry: Entry) =>
-    save(entry.items, entry.source).catch(() => setError('Kaydedilemedi. Tekrar dene.'))), [date]);
-
   if (draft) {
+    // Hazır listeden gelen değerler de yaklaşıktır.
     return (
-      <EntryEditor items={draft.items} estimate={draft.source !== 'manual'}
-        onSave={(items) => save(items, draft.source)} onCancel={() => setDraft(null)} />
+      <>
+        <MealSelect value={meal} onChange={setMeal} />
+        <EntryEditor items={draft.items} estimate
+          onSave={(items) => save(items, draft.source)} onCancel={() => setDraft(null)} />
+      </>
     );
   }
 
@@ -68,11 +70,14 @@ export function AddFood({ date, onDone, onSettings }: Props) {
 
   return (
     <div>
-      <div class="row">
+      <MealSelect value={meal} onChange={setMeal} />
+      <div class="modes">
         {(Object.keys(MODES) as Mode[]).map((m) => (
           <button key={m} class={m === mode ? 'primary' : ''} onClick={() => pick(m)}>{MODES[m]}</button>
         ))}
       </div>
+
+      {mode === 'list' && <FoodList meal={meal} onPick={(items) => setDraft({ items, source: 'manual' })} />}
 
       {mode === 'text' && (
         <>
@@ -108,15 +113,6 @@ export function AddFood({ date, onDone, onSettings }: Props) {
       {mode === 'manual' && (
         <EntryEditor items={[{ name: '', grams: null, kcal: NaN, protein: NaN }]}
           estimate={false} onSave={(items) => save(items, 'manual')} onCancel={onDone} />
-      )}
-
-      {mode === 'recent' && (
-        recent.length ? recent.map((entry) => (
-          <button class="entry" key={entry.id} onClick={() => void repeat(entry)}>
-            <span>{entry.items.map((i) => i.name).join(', ')}</span>
-            <strong>{Math.round(entry.items.reduce((s, i) => s + i.kcal, 0))}</strong>
-          </button>
-        )) : <p class="note">Henüz kayıt yok.</p>
       )}
 
       {noKey && (

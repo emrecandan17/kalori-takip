@@ -72,11 +72,12 @@ test('tarih aralığı iki ucu da içerir', async () => {
   expect((await db.listEntries('2026-12-26', '2026-12-26')).map((e) => e.id)).toEqual(['a']);
 });
 
-test('son yenenler yeniden eskiye ve tekrarsız', async () => {
-  await db.saveEntry(entry('a', '2026-12-25', 1));
-  await db.saveEntry(entry('b', '2026-12-26', 2, 'pilav'));
-  await db.saveEntry(entry('c', '2026-12-27', 3));
-  expect((await db.recentEntries(10)).map((e) => e.id)).toEqual(['c', 'b']);
+test('öğün bilgisi yedekte korunur, geçersizi reddedilir', async () => {
+  await db.saveEntry({ ...entry('a', '2026-12-27', 1), meal: 'lunch' });
+  const json = await exportBackup();
+  await importBackup(json);
+  expect((await db.listEntries('2026-12-27', '2026-12-27'))[0].meal).toBe('lunch');
+  await expect(importBackup(json.replace('"lunch"', '"brunch"'))).rejects.toThrow();
 });
 
 test('yerel ayarlar varsayılanı', async () => {

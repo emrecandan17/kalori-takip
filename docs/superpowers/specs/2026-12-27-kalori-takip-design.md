@@ -117,3 +117,10 @@ iPhone'da ana ekrandaki uygulamanın verisi Safari'den ayrıdır. Bu yüzden ön
 
 - Ücretsiz bir Gemini API anahtarı
 - Yayınlamak için bir GitHub hesabı
+
+## Ek (27 Aralık 2026, onaylandı): öğün bölümleri
+
+- Bugün ekranında Kahvaltı, Öğle Yemeği, Akşam Yemeği, Atıştırmalık; her birinde ara toplam ve "+" düğmesi
+- Ekleme yolları: Sık yenenler (o öğünde kendi en çok yediklerin, altında hazır liste; çoklu seçim), Fotoğraf, Yazarak, Elle
+- "Son yenenler" kaldırıldı. Eski kayıtlar "Diğer" altında görünür, düzenlerken öğün seçilebilir
+- iPhone'da tarayıcıdan açılınca "Ana Ekrana Ekle" uyarısı

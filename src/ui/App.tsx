@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { needsInstallHint } from '../core/meals';
 import type { Profile } from '../core/types';
 import { getProfile } from '../data/db';
 import { ProfileForm } from './ProfileForm';
@@ -9,6 +10,16 @@ import { WeightScreen } from './WeightScreen';
 
 const TABS = ['Bugün', 'Hafta', 'Kilo', 'Ayarlar'] as const;
 type Tab = (typeof TABS)[number];
+
+const installHint = needsInstallHint(
+  navigator.userAgent,
+  matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true,
+);
+const hint = installHint && (
+  <p class="card warn">
+    Uygulama tarayıcıda açık; kayıtların kaybolabilir. Paylaş → <strong>Ana Ekrana Ekle</strong> (“Web Uygulaması Olarak Aç” açık) ve simgeden gir.
+  </p>
+);
 
 export function App() {
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
@@ -23,6 +34,7 @@ export function App() {
   if (profile === null) {
     return (
       <main>
+        {hint}
         <h1>Hoş geldin</h1>
         <p class="note">Bu uygulama tıbbi tavsiye vermez. Sağlık sorunun varsa doktoruna ya da diyetisyene danış.</p>
         <ProfileForm initial={null} onSaved={load} />
@@ -32,6 +44,7 @@ export function App() {
   return (
     <>
       <main>
+        {hint}
         {/* Bugün hep açık kalır: yazılan öğün sekme değişince silinmesin. */}
         <div hidden={tab !== 'Bugün'}>
           <TodayScreen key={restores} active={tab === 'Bugün'} onSettings={() => setTab('Ayarlar')} />

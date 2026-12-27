@@ -78,20 +78,6 @@ export async function listEntries(from: string, to: string): Promise<Entry[]> {
   return all.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
 }
 
-export async function recentEntries(limit: number): Promise<Entry[]> {
-  const all = await run((d) => d.getAll('entries'));
-  const seen = new Set<string>();
-  const result: Entry[] = [];
-  for (const e of all.sort((a, b) => b.createdAt - a.createdAt)) {
-    const signature = JSON.stringify(e.items);
-    if (seen.has(signature)) continue;
-    seen.add(signature);
-    result.push(e);
-    if (result.length === limit) break;
-  }
-  return result;
-}
-
 export async function saveEntry(e: Entry): Promise<void> {
   await run((d) => d.put('entries', e));
 }

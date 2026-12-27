@@ -39,6 +39,13 @@ a { color: var(--accent); }
 .big { font-size: 44px; font-weight: 700; line-height: 1.1; }
 .entry { text-align: left; display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .tag { display: inline-block; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--warn); color: var(--warn); font-size: 12px; }
+h3 { font-size: 16px; margin: 0; }
+section .row h3 { flex: 2; }
+.kcal { text-align: right; margin: 0; }
+section .entry { margin: 8px 0 0; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; margin-bottom: 8px; }
+.entry.picked { border-color: var(--accent); }
+.sticky { position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); margin-bottom: 8px; }
 nav {
   position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; background: var(--card);
   border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom));

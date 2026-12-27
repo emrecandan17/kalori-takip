@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import { addDays, localDate } from '../core/dates';
 import { daySummary } from '../core/summary';
-import type { Entry, TargetRecord } from '../core/types';
+import { MEALS } from '../core/meals';
+import type { Entry, Meal, TargetRecord } from '../core/types';
 import { deleteEntry, listEntries, listTargets, saveEntry } from '../data/db';
 import { AddFood } from './AddFood';
 import { EntryEditor } from './EntryEditor';
+import { MealSelect } from './MealSelect';
 
 const label = (date: string) =>
   new Date(`${date}T12:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
@@ -14,7 +16,7 @@ export function TodayScreen({ active, onSettings }: { active: boolean; onSetting
   const [date, setDate] = useState(localDate);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [targets, setTargets] = useState<TargetRecord[]>([]);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<Meal | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState('');
@@ -41,7 +43,7 @@ export function TodayScreen({ active, onSettings }: { active: boolean; onSetting
   }, [date, version, active]);
 
   const done = () => {
-    setAdding(false);
+    setAdding(null);
     setEditing(null);
     setVersion((v) => v + 1);
   };
@@ -51,7 +53,7 @@ export function TodayScreen({ active, onSettings }: { active: boolean; onSetting
       <>
         <h1>Yemek ekle</h1>
         <p class="note">{label(date)}</p>
-        <AddFood date={date} onDone={done} onSettings={onSettings} />
+        <AddFood date={date} initialMeal={adding} onDone={done} onSettings={onSettings} />
       </>
     );
   }
@@ -60,6 +62,7 @@ export function TodayScreen({ active, onSettings }: { active: boolean; onSetting
     return (
       <>
         <h1>Öğünü düzenle</h1>
+        <MealSelect value={editing.meal} onChange={(meal) => setEditing({ ...editing, meal })} />
         <EntryEditor items={editing.items} estimate={editing.source !== 'manual'}
           onSave={(items) => saveEntry({ ...editing, items }).then(done)} onCancel={done} />
         <button class="danger" onClick={() => {
@@ -70,6 +73,14 @@ export function TodayScreen({ active, onSettings }: { active: boolean; onSetting
       </>
     );
   }
+
+  const total = (list: Entry[]) => Math.round(list.flatMap((e) => e.items).reduce((s, i) => s + i.kcal, 0));
+  const row = (entry: Entry) => (
+    <button class="entry" key={entry.id} onClick={() => setEditing(entry)}>
+      <span>{entry.items.map((i) => i.name).join(', ')}</span>
+      <strong>{total([entry])}</strong>
+    </button>
+  );
 
   const summary = daySummary(date, entries, targets);
   const left = summary.target - summary.kcal;
@@ -96,16 +107,25 @@ export function TodayScreen({ active, onSettings }: { active: boolean; onSetting
       </div>
       {error && <p class="error">{error}</p>}
 
-      <button class="primary" onClick={() => setAdding(true)}>Ekle</button>
-
-      <h2>Öğünler</h2>
-      {entries.length === 0 && <p class="note">Bu gün için kayıt yok.</p>}
-      {entries.map((entry) => (
-        <button class="entry" key={entry.id} onClick={() => setEditing(entry)}>
-          <span>{entry.items.map((i) => i.name).join(', ')}</span>
-          <strong>{Math.round(entry.items.reduce((s, i) => s + i.kcal, 0))}</strong>
-        </button>
-      ))}
+      {(Object.keys(MEALS) as Meal[]).map((meal) => {
+        const own = entries.filter((e) => e.meal === meal);
+        return (
+          <section class="card" key={meal}>
+            <div class="row">
+              <h3>{MEALS[meal]}</h3>
+              <p class="kcal">{own.length ? `${total(own)} kcal` : '—'}</p>
+              <button class="narrow primary" aria-label={`${MEALS[meal]} ekle`} onClick={() => setAdding(meal)}>+</button>
+            </div>
+            {own.map(row)}
+          </section>
+        );
+      })}
+      {entries.some((e) => !e.meal) && (
+        <section class="card">
+          <h3>Diğer</h3>
+          {entries.filter((e) => !e.meal).map(row)}
+        </section>
+      )}
     </>
   );
 }

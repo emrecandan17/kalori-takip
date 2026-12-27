@@ -1,4 +1,5 @@
 import { validateProfile } from '../core/calc';
+import { MEALS } from '../core/meals';
 import type { Entry, FoodItem, Profile, TargetRecord, Weight } from '../core/types';
 import { listEntries, listTargets, listWeights, getProfile, replaceAll, type UserData } from './db';
 
@@ -25,7 +26,8 @@ const isItem = (v: unknown): v is FoodItem =>
 
 const isEntry = (v: unknown): v is Entry =>
   isObj(v) && typeof v.id === 'string' && isDate(v.date) && isAmount(v.createdAt) &&
-  ['text', 'photo', 'manual'].includes(v.source as string) && Array.isArray(v.items) && v.items.every(isItem);
+  ['text', 'photo', 'manual'].includes(v.source as string) &&
+  (v.meal === undefined || Object.keys(MEALS).includes(v.meal as string)) && Array.isArray(v.items) && v.items.every(isItem);
 
 const isWeight = (v: unknown): v is Weight => isObj(v) && isDate(v.date) && isAmount(v.kg);
 

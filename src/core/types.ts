@@ -28,11 +28,15 @@ export interface FoodItem {
   protein: number;
 }
 
+export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
 export interface Entry {
   id: string;
   date: string;
   createdAt: number;
   source: 'text' | 'photo' | 'manual';
+  /** Öğün bölümleri eklenmeden önceki kayıtlarda yoktur. */
+  meal?: Meal;
   items: FoodItem[];
 }
 
